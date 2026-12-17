@@ -12,8 +12,19 @@ ENTRY = (
 
 
 def validate(entry: str) -> str:
-    if "\n" in entry or "\r" in entry:
-        raise ValueError("entry must be a single line")
+    """Enforce the bounty gate: one non-empty line of at most 200 characters.
+
+    The 200-character cap is the whole format constraint, so it is checked
+    exactly (inclusive) rather than approximated. Beyond length, reject
+    entries that would pass a naive length check yet render as nothing or
+    smuggle terminal/file control bytes into entry.txt: whitespace-only
+    strings and any C0/C1 control character (which also covers CR/LF, so
+    the single-line rule follows from the same check).
+    """
+    if not entry.strip():
+        raise ValueError("entry must not be empty or whitespace-only")
+    if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in entry):
+        raise ValueError("entry must be a single line without control characters")
     if not 1 <= len(entry) <= 200:
         raise ValueError(f"entry must be 1-200 characters, got {len(entry)}")
     # Ensure it encodes cleanly as UTF-8.
